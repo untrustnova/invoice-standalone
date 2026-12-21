@@ -1,7 +1,7 @@
 import { forwardRef } from "react";
 import dayjs from "dayjs";
-import { useInvoiceStore } from "../store/invoiceStore";
-import type { InvoiceTheme } from "../types/invoice";
+import { useInvoiceStore } from "../store";
+import type { InvoiceTheme } from "../../../shared/types";
 
 type ThemeConfig = {
   headerBg: string;
@@ -57,7 +57,7 @@ const formatCurrency = (amount: number, currency: string) => {
 };
 
 const InvoicePreview = forwardRef<HTMLDivElement>((_, ref) => {
-  const { invoice, subtotal, discountAmount, total } = useInvoiceStore();
+  const { activeInvoice: invoice, subtotal, discountAmount, taxAmount, total } = useInvoiceStore();
   const theme = THEMES[invoice.theme];
 
   return (
@@ -85,9 +85,7 @@ const InvoicePreview = forwardRef<HTMLDivElement>((_, ref) => {
           alignItems: "flex-start",
         }}
       >
-        {/* Left: Logo + From — flex column keeps them stacked, no overlap */}
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxWidth: "50%" }}>
-          {/* Logo / initials */}
           {invoice.logo ? (
             <img
               src={invoice.logo}
@@ -114,7 +112,6 @@ const InvoicePreview = forwardRef<HTMLDivElement>((_, ref) => {
             </div>
           )}
 
-          {/* Company info below logo — separate element, no overlap possible */}
           <div>
             <p style={{ fontWeight: 700, fontSize: "14px", margin: 0, color: theme.headerText }}>
               {invoice.from.name || "Your Company"}
@@ -129,6 +126,11 @@ const InvoicePreview = forwardRef<HTMLDivElement>((_, ref) => {
                 {invoice.from.phone}
               </p>
             )}
+            {invoice.from.npwp && (
+              <p style={{ fontSize: "11px", color: theme.headerText, opacity: 0.65, margin: "2px 0 0" }}>
+                NPWP: {invoice.from.npwp}
+              </p>
+            )}
             {invoice.from.address && (
               <p style={{ fontSize: "11px", color: theme.headerText, opacity: 0.6, margin: "2px 0 0", lineHeight: "1.5" }}>
                 {invoice.from.address}
@@ -137,7 +139,6 @@ const InvoicePreview = forwardRef<HTMLDivElement>((_, ref) => {
           </div>
         </div>
 
-        {/* Right: INVOICE title + meta */}
         <div style={{ textAlign: "right" }}>
           <p style={{ color: theme.accent, fontSize: "30px", fontWeight: 800, letterSpacing: "4px", margin: 0, lineHeight: 1 }}>
             INVOICE
@@ -158,39 +159,13 @@ const InvoicePreview = forwardRef<HTMLDivElement>((_, ref) => {
         </div>
       </div>
 
-      {/* Accent bar */}
       <div style={{ height: "4px", background: theme.accent }} />
 
       {/* ── BILL TO ─────────────────────────────────────────── */}
       <div style={{ padding: "28px 48px 20px" }}>
-        <div
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "0",
-            marginBottom: "10px",
-          }}
-        >
-          <div
-            style={{
-              backgroundColor: theme.accent,
-              paddingLeft: "8px",
-              paddingRight: "8px",
-              paddingTop: "5px",
-              paddingBottom: "5px",
-              borderRadius: "4px",
-            }}
-          >
-            <span
-              style={{
-                fontSize: "10px",
-                fontWeight: 800,
-                letterSpacing: "1.5px",
-                color: "#ffffff",
-                textTransform: "uppercase" as const,
-                display: "block",
-              }}
-            >
+        <div style={{ display: "inline-flex", alignItems: "center", gap: "0", marginBottom: "10px" }}>
+          <div style={{ backgroundColor: theme.accent, paddingLeft: "8px", paddingRight: "8px", paddingTop: "5px", paddingBottom: "5px", borderRadius: "4px" }}>
+            <span style={{ fontSize: "10px", fontWeight: 800, letterSpacing: "1.5px", color: "#ffffff", textTransform: "uppercase" as const, display: "block" }}>
               BILL TO
             </span>
           </div>
@@ -204,6 +179,9 @@ const InvoicePreview = forwardRef<HTMLDivElement>((_, ref) => {
         )}
         {invoice.to.phone && (
           <p style={{ fontSize: "12px", color: "#64748b", margin: "2px 0" }}>{invoice.to.phone}</p>
+        )}
+        {invoice.to.npwp && (
+          <p style={{ fontSize: "12px", color: "#64748b", margin: "2px 0" }}>NPWP: {invoice.to.npwp}</p>
         )}
         {invoice.to.address && (
           <p style={{ fontSize: "12px", color: "#64748b", margin: "2px 0", lineHeight: "1.5" }}>
@@ -285,6 +263,17 @@ const InvoicePreview = forwardRef<HTMLDivElement>((_, ref) => {
             </div>
           )}
 
+          {invoice.taxRate > 0 && (
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "7px 0", borderBottom: "1px solid #f1f5f9" }}>
+              <span style={{ fontSize: "12px", color: "#64748b" }}>
+                VAT ({invoice.taxRate}%)
+              </span>
+              <span style={{ fontSize: "12px", fontWeight: 600, color: "#10b981" }}>
+                + {formatCurrency(taxAmount(), invoice.currency)}
+              </span>
+            </div>
+          )}
+
           <div
             style={{
               display: "flex",
@@ -316,30 +305,29 @@ const InvoicePreview = forwardRef<HTMLDivElement>((_, ref) => {
           gap: "24px",
         }}
       >
-        {/* Notes */}
-        <div style={{ flex: 1 }}>
+        <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: "12px" }}>
+          {invoice.paymentTerms && (
+            <div>
+              <p style={{ fontSize: "9px", fontWeight: 700, letterSpacing: "1.2px", color: theme.accent, textTransform: "uppercase" as const, margin: "0 0 4px" }}>
+                Payment Terms
+              </p>
+              <p style={{ fontSize: "11px", color: "#64748b", margin: 0 }}>
+                {invoice.paymentTerms}
+              </p>
+            </div>
+          )}
           {invoice.notes && (
-            <>
-              <p
-                style={{
-                  fontSize: "9px",
-                  fontWeight: 700,
-                  letterSpacing: "1.2px",
-                  color: theme.accent,
-                  textTransform: "uppercase" as const,
-                  margin: "0 0 6px",
-                }}
-              >
+            <div>
+              <p style={{ fontSize: "9px", fontWeight: 700, letterSpacing: "1.2px", color: theme.accent, textTransform: "uppercase" as const, margin: "0 0 4px" }}>
                 Notes
               </p>
               <p style={{ fontSize: "11px", color: "#64748b", lineHeight: "1.6", margin: 0, maxWidth: "300px" }}>
                 {invoice.notes}
               </p>
-            </>
+            </div>
           )}
         </div>
 
-        {/* Signature */}
         <div style={{ textAlign: "center", minWidth: "160px" }}>
           {invoice.signature ? (
             <img
@@ -358,7 +346,7 @@ const InvoicePreview = forwardRef<HTMLDivElement>((_, ref) => {
         </div>
       </div>
 
-      {/* ── FOOTER — absolute at bottom, always visible ─────────── */}
+      {/* ── FOOTER ────────────────────────────────────────── */}
       <div
         style={{
           position: "absolute",
